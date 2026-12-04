@@ -116,10 +116,15 @@ def vllm_engine(model_id, max_model_len=4096, **extra):
     return LLM(model=model_id, seed=DECODING["seed"], dtype="bfloat16", max_model_len=max_model_len, **extra)
 
 
+def thinking_model(model_id):
+    """Hybrid-reasoning chat templates that accept enable_thinking (greedy JSON decoding needs it off)."""
+    return any(k in model_id.lower() for k in ("qwen3", "glm-5"))
+
+
 def vllm_chat(llm, model_id, conversations, params):
-    """Chat API (each model's own template). Qwen3: thinking off. Falls back to merging the system prompt into
-    the user turn for templates without a system role."""
-    kwargs = {"chat_template_kwargs": {"enable_thinking": False}} if "Qwen3" in model_id else {}
+    """Chat API (each model's own template). Qwen3 and GLM-5.x: thinking off. Falls back to merging the system prompt
+    into the user turn for templates without a system role."""
+    kwargs = {"chat_template_kwargs": {"enable_thinking": False}} if thinking_model(model_id) else {}
     try:
         outs = llm.chat(conversations, params, use_tqdm=False, **kwargs)
     except Exception as err:

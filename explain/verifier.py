@@ -130,8 +130,11 @@ def verify(llm_input, raw, allowed_numbers=None):
     res["uncertainty_ok"] = all(checks)
     res["uncertainty_flag_ok"] = bool(_has(note, UNCERTAIN_WORDS)) if llm_input["uncertain"] else True
 
+    # words of the required warnings count as supplied when the input carries their flag (2026-11-24: the darker-skin
+    # warning's "darker" matched dark* and failed every flagged case, template included)
+    flag_words = TONE_WORDS if llm_input.get("tone_unvalidated") else []
     allowed = " ".join([e["measure"] + " " + e["finding"] + " " + e["relative_to_benign"] + " " + e["concept"]
-                        for e in llm_input["evidence"]] + llm_input["limitations"]).lower()
+                        for e in llm_input["evidence"]] + llm_input["limitations"] + flag_words).lower()
     res["invented_terms"] = sorted(t for t, pat in VOCAB_PATTERNS.items() if pat.search(full) and not pat.search(allowed))
     numbers = re.findall(r"\d+(?:\.\d+)?", full)
     allowed = {float(a) for a in (allowed_numbers or ())}
