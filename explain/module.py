@@ -66,6 +66,10 @@ GLOSSARY = {  # concept group -> (en, fr); DRAFT, for the clinical reviewer (M-6
 }
 HEADINGS = {"en": ("Reasons", "Limitations", "What these terms mean", "Similar biopsied cases from the training data"),
             "fr": ("Raisons", "Limites", "Définitions", "Cas biopsiés semblables dans les données d'entraînement")}
+# Red flag (clinician review 2026-12): ulceration/crust above this percentile of benign training lesions ("much higher
+# than in most benign lesions") gets a code-built note and a review headline whatever the prediction. PROVISIONAL cut
+# for the dermatologists to confirm; the MONET concept does not separate ulceration from crust.
+RED_FLAG_FEATURE, RED_FLAG_PCT = "T_monet_ulceration_crust", 90.0
 COUNT_WORDS = {"en": ["none", "one", "two", "three", "four", "five"], "fr": ["aucun", "un", "deux", "trois", "quatre", "cinq"]}
 
 
@@ -125,6 +129,10 @@ class Explainer:
         not_encoded = self.extras.not_cited if self.extras else None   # labelled, not dropped (decision 2026-10-21)
         reasons = case_reasons(g.iloc[0], signed.iloc[0], x.iloc[0], self.feats, self.ref, self.thresholds,
                                not_encoded=not_encoded, status=self.status)
+        red_flag = False
+        if RED_FLAG_FEATURE in self.ref and features.get(RED_FLAG_FEATURE) is not None and len(self.ref[RED_FLAG_FEATURE]):
+            ref = self.ref[RED_FLAG_FEATURE]
+            red_flag = 100.0 * np.searchsorted(ref, features[RED_FLAG_FEATURE], side="right") / len(ref) >= RED_FLAG_PCT
         p_sur = float(self.surrogate.predict_proba(x)[0, 1])
         p_gt = float(self.gt_model.predict_proba(x)[0, 1])
         uncertainty = {"entropy_of_expected": float(prediction["entropy_of_expected"])}
@@ -134,7 +142,7 @@ class Explainer:
                 "probability_malignant": round(float(prediction["p_malignant"]), 3), "uncertainty": uncertainty,
                 "surrogate_agrees": (p_sur >= 0.5) == pred_malignant,
                 "feature_model_p_predicted": round(p_gt if pred_malignant else 1 - p_gt, 3),
-                "top_concepts": reasons, "audience": "dermatologist"}
+                "top_concepts": reasons, "audience": "dermatologist", **({"red_flag": True} if red_flag else {})}
 
     def explain(self, features, prediction, mask_quality, audience="dermatologist", language="en", case=None,
                 case_panel=False):
@@ -161,7 +169,11 @@ class Explainer:
                 similar = self.extras.similar_cases(case["dinov2_emb"], space="dinov2")
         inp = li.build(payload, mask_quality, self.entropy_threshold)
         fallback = None
-        if language == "fr":
+        not_assessed = bool(inp.get("tone_unvalidated"))  # no verdict, no reasons: nothing for the LLM to write
+        if not_assessed:
+            structured = render_llm_input(inp) if language == "en" else render_llm_input_fr(inp)
+            backend_name = "not_assessed"
+        elif language == "fr":
             structured, backend_name = render_llm_input_fr(inp), "template_fr"
         else:
             msgs = [None] if isinstance(self.backend, TemplateBackend) else [messages(self.spec, inp)]
@@ -172,16 +184,18 @@ class Explainer:
                 fallback = verifier.failed_rules(check)
                 structured, backend_name = render_llm_input(inp), "template (fallback)"
         check = verifier.verify(inp, structured) if language == "en" else None
+        top = [] if not_assessed else payload["top_concepts"]
+        similar = [] if not_assessed else similar
         concepts = []
-        for r in payload["top_concepts"]:
+        for r in top:
             if r["concept"] not in concepts:
                 concepts.append(r["concept"])
         glossary = ([GLOSSARY[c][0 if language == "en" else 1] for c in concepts if c in GLOSSARY]
                     if audience == "general_practitioner" else [])
         return {"text": to_text(structured, glossary, language, similar), "structured": structured,
                 "glossary": glossary, "similar_cases": similar,
-                "top_concepts": payload["top_concepts"], "llm_input": inp, "verification": check,
-                "fallback_used": fallback,
+                "top_concepts": top, "llm_input": inp, "verification": check,
+                "fallback_used": fallback, "assessed": not not_assessed,
                 "provenance": {"module": MODULE_VERSION, "backend": backend_name,
                                "model_revision": getattr(self.backend, "revision", "n/a"),
                                "prompt_version": self.spec["version"], "prompt_sha256_16": self.spec["sha256_16"],
@@ -209,7 +223,8 @@ def to_text(structured, glossary=(), language="en", similar=()):
     parts = [structured["summary"]]
     if structured.get("uncertainty_note"):
         parts.append(structured["uncertainty_note"])
-    parts.append(f"{reasons_h}{colon}\n" + "\n".join(f"- {r['text']}" for r in structured["reasons"]))
+    if structured["reasons"]:  # none when the case is not assessed
+        parts.append(f"{reasons_h}{colon}\n" + "\n".join(f"- {r['text']}" for r in structured["reasons"]))
     parts.append(f"{limits_h}{colon} {structured['limitations']}")
     if similar:
         parts.append(f"{similar_h}{colon} {similar_cases_text(similar, language)}")

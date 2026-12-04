@@ -145,6 +145,24 @@ SCOPE_NOTE = ("This image differs from the images the model was trained on, so t
 TONE_NOTE = ("The skin in this image appears darker than the skin the model was mainly validated on, and its accuracy "
              "is lower for darker skin, so the prediction and the reasons below are less reliable and it should be "
              "reviewed by a clinician.")
+# Clinician review 2026-12 (safety fixes). Darker skin outside the validated range: near-chance accuracy (DDI FST V-VI
+# AUROC 0.54), so no verdict and no reasons are shown, only that the case was not assessed.
+NOT_ASSESSED_SUMMARY = "Not assessed: skin type outside the validated range."
+NOT_ASSESSED_NOTE = ("The model's accuracy on darker skin is close to chance, so no prediction or reasons are given. "
+                     "This case should be reviewed by a clinician.")
+# Red flag from the feature value itself (not only when TreeSHAP ranks it): never offset by a benign call.
+RED_FLAG_NOTE = ("The image shows much more ulceration or crust than most benign lesions; this needs clinical "
+                 "assessment whatever the prediction.")
+REVIEW_HEADLINE = "Uncertain, review."
+
+
+def needs_review(inp) -> bool:
+    """The headline must not reassure when the body carries a caveat (clinician review: the headline is what is read)."""
+    return bool(any(e["direction"] == "argues_against" for e in inp["evidence"]) or inp["uncertain"]
+                or not inp["surrogate_agrees"] or inp.get("independent_check_weak") or inp.get("in_scope") is False
+                or inp.get("red_flag"))
+
+
 SHARE_SENTENCE = {
     "most": "The named features below account for most of this decision.",
     "about half": "The named features below account for about half of this decision; the rest comes from image "
@@ -157,16 +175,22 @@ SHARE_SENTENCE = {
 def render_llm_input(inp):
     """Template baseline on the number-free LLM input (llm_input.build): same facts the LLM gets, fixed wording.
     This is the no-LLM arm compared with every prompt strategy (T6.6)."""
+    if inp.get("tone_unvalidated"):
+        return {"summary": NOT_ASSESSED_SUMMARY, "reasons": [], "uncertainty_note": NOT_ASSESSED_NOTE,
+                "limitations": " ".join(inp["limitations"])}
     pred = inp["prediction"]
     against = any(e["direction"] == "argues_against" for e in inp["evidence"])
-    summary = f"The model predicts {pred} with {inp['confidence']} confidence."
+    if needs_review(inp):
+        summary = f"{REVIEW_HEADLINE} The model leans towards {pred}."
+    else:
+        summary = f"The model predicts {pred} with {inp['confidence']} confidence."
     if against:
         summary += " The evidence is mixed."
     if inp.get("named_concept_share"):
         summary += " " + SHARE_SENTENCE[inp["named_concept_share"]]
     notes = []
-    if inp.get("tone_unvalidated"):
-        notes.append(TONE_NOTE)
+    if inp.get("red_flag"):
+        notes.append(RED_FLAG_NOTE)
     if inp.get("in_scope") is False:
         notes.append(SCOPE_NOTE)
     if inp["uncertain"]:

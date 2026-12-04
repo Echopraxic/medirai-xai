@@ -147,6 +147,8 @@ def assemble(spec, inp, raw):
     if spec.get("mode") != "reasons_only":
         return raw
     final = render_llm_input(inp)
+    if inp.get("tone_unvalidated"):   # not assessed: no reasons, whatever the model wrote
+        return final
     parsed, ok = verifier.parse(raw)
     reasons = parsed.get("reasons") if ok and isinstance(parsed, dict) else None
     final["reasons"] = reasons if isinstance(reasons, list) else []

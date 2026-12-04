@@ -119,8 +119,9 @@ def strip_limitations(text):
     """The fixed limitation sentences may name size/millimetres/evolution to say they cannot be assessed; the fixed
     MONET measures may name the concept they validated against."""
     from llm_input import LIMITATIONS
-    from template import PHRASES
+    from template import PHRASES, RED_FLAG_NOTE
     monet = [PHRASES[f][0] for f in MONET_IDS] + [lang_fr.PHRASES_FR[f][0] for f in MONET_IDS]
+    monet += [RED_FLAG_NOTE, lang_fr.NOTES["red_flag"]]   # code-built note from the validated MONET ulceration/crust score
     for sentence in LIMITATIONS + lang_fr.LIMITATIONS_FR + monet:
         text = re.sub(re.escape(sentence), " ", text, flags=re.I)
     return text

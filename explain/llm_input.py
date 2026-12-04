@@ -17,7 +17,10 @@ import json
 
 from template import PHRASES, encoding_label  # noqa: F401 (re-exported)
 
-LLM_INPUT_VERSION = "llm_input_v2"  # v2: independent_check_weak
+LLM_INPUT_VERSION = "llm_input_v3"  # v2: independent_check_weak; v3: red_flag, absence evidence capped at weak
+# The absence of a malignant sign is weak evidence for benign (clinician review 2026-12: most early melanomas have
+# neither ulceration nor atypical vessels), so a low or typical value of these features is never cited above "weak".
+ABSENCE_CAPPED = {"T_monet_ulceration_crust", "C_monet_vessels"}
 PHRASE_BANK_VERSION = "phrase_bank_v3_neutral"  # v1: neutral wording for unvalidated terms; v3: + validated MONET concepts
 
 # percentile of benign training lesions -> relative-position phrase (upper bound exclusive)
@@ -130,6 +133,10 @@ def build(payload: dict, mask_quality: str, entropy_threshold: float) -> dict:
         else:
             measure = "a shape pattern without a clinical name"
             word = "typical" if 25 <= pct < 75 else "unusual"
+        strength = r["strength"]
+        toward_benign = (r["direction"] == "supports") == (payload["prediction"] == "benign")
+        if fid in ABSENCE_CAPPED and word in ("low", "typical") and toward_benign:
+            strength = "weak"
         evidence.append({
             "feature_id": fid,
             "concept": r["concept"],
@@ -137,7 +144,7 @@ def build(payload: dict, mask_quality: str, entropy_threshold: float) -> dict:
             "finding": word,
             "relative_to_benign": relative(pct, word),
             "direction": r["direction"],
-            "strength": r["strength"],
+            "strength": strength,
             "clinically_mapped": mapped,
             **({"model_encoded": r["model_encoded"]} if "model_encoded" in r else {}),
         })
@@ -148,6 +155,8 @@ def build(payload: dict, mask_quality: str, entropy_threshold: float) -> dict:
         extra["named_concept_share"] = payload["named_concept_share"]
     if payload.get("tone_unvalidated"):
         extra["tone_unvalidated"] = True
+    if payload.get("red_flag"):
+        extra["red_flag"] = True
     return {
         "schema_version": LLM_INPUT_VERSION,
         "phrase_bank": PHRASE_BANK_VERSION,

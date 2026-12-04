@@ -82,7 +82,9 @@ def test_gp_glossary_covers_cited_concepts_and_avoids_banned_terms(explainer):
 
 def test_french_uses_template_layer_and_quebec_colon(explainer):
     out = explainer.explain(CASE, {"p_malignant": 0.1, "entropy_of_expected": 0.1}, "ok", language="fr")
-    assert out["provenance"]["backend"] == "template_fr" and out["text"].startswith("Le modèle prédit")
+    from template import needs_review
+    opening = "Incertain, à revoir." if needs_review(out["llm_input"]) else "Le modèle prédit"
+    assert out["provenance"]["backend"] == "template_fr" and out["text"].startswith(opening)
     assert "Raisons :" in out["text"]
     with pytest.raises(ValueError):
         explainer.explain(CASE, {"p_malignant": 0.1, "entropy_of_expected": 0.1}, "ok", audience="patient")
