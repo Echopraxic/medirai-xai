@@ -1,0 +1,56 @@
+# One GPU VM: the vision service plus ONE local language model, chosen by profile to fit the GPU.
+#   80 GB GPU (A100/H100 80 GB):  docker compose -f service/docker-compose.yml --profile qwen32b up -d
+#   24-48 GB GPU (L4, A100 40 GB): docker compose -f service/docker-compose.yml --profile qwen7b up -d
+#   no local model (template, or an outside provider in config): docker compose -f service/docker-compose.yml up -d
+# The chain in config.yaml lists both models; the one not running reports "unreachable" in /v1/health and is skipped.
+#
+# Only these exact checkpoints were evaluated: Qwen/Qwen3-32B in bf16 and Qwen/Qwen2.5-7B-Instruct in bf16. Do not
+# give a quantised or other build an evaluated name with --served-model-name: serve it under its own id, add that
+# id to config.yaml, and its responses will say "evaluated": false.
+#
+# Memory budget: vLLM takes --gpu-memory-utilization x total GPU memory at start-up and the vision service needs
+# ~6 GB beside it. Qwen3-32B bf16 weights are ~65 GB, so on an 80 GB GPU it runs at 0.88 (~70 GB, ~5 GB of KV cache,
+# enough for a few concurrent 4k-token requests) and leaves ~9 GB for the vision service. Measure on the VM.
+services:
+  xai:
+    image: medirai-xai:1.0.0
+    build: {context: .., dockerfile: service/Dockerfile}
+    ports: ["127.0.0.1:8080:8080"]          # private: MedirAI's gateway in front, never exposed directly
+    volumes:
+      - ${BUNDLE_DIR:-/srv/medirai/bundle}:/models/bundle:ro
+      - ${DATA_DIR:-/srv/medirai/data}:/data/medirai_xai     # must be writable by uid 10001 (see README)
+      - ${CONFIG_FILE:-./config.example.yaml}:/config/config.yaml:ro
+    environment:
+      MEDIRAI_XAI_REF_SALT: ${MEDIRAI_XAI_REF_SALT:?set the reference salt (a long random secret)}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped
+
+  llm-primary:
+    profiles: ["qwen32b"]
+    image: vllm/vllm-openai:v0.32.0
+    command: ["--model", "Qwen/Qwen3-32B", "--dtype", "bfloat16", "--max-model-len", "4096",
+              "--gpu-memory-utilization", "${LLM_GPU_UTIL:-0.88}", "--seed", "0"]
+    volumes: ["${HF_CACHE:-/srv/medirai/hf}:/root/.cache/huggingface"]
+    environment: {HF_HUB_OFFLINE: "1"}
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped
+
+  llm-secondary:
+    profiles: ["qwen7b"]
+    image: vllm/vllm-openai:v0.32.0
+    command: ["--model", "Qwen/Qwen2.5-7B-Instruct", "--dtype", "bfloat16", "--max-model-len", "4096",
+              "--gpu-memory-utilization", "${LLM_GPU_UTIL:-0.75}", "--seed", "0"]
+    volumes: ["${HF_CACHE:-/srv/medirai/hf}:/root/.cache/huggingface"]
+    environment: {HF_HUB_OFFLINE: "1"}
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped

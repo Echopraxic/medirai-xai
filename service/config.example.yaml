@@ -1,0 +1,51 @@
+# MedirAI XAI service configuration (mounted at /config/config.yaml). Secrets are never written here: each LLM entry
+# names the environment variable that holds its key.
+bundle: /models/bundle
+device: auto                      # auto | cuda | cpu
+default_mode: standard            # standard | melanoma_sensitive (a request can override)
+tta_views: 8                      # the evaluated operating points assume 8 views
+max_image_bytes: 20971520
+min_image_side: 128
+allow_external_llm: true          # false = entries marked external are skipped
+
+# Tried in order; unreachable entries are skipped; the verified template is always the last resort. prompt: omit to use the evaluated prompt for
+# the model (Qwen3-32B -> hybrid_v1p, Qwen2.5-7B -> hybrid_fs_v1); any other model runs hybrid_v1p and every
+# response marks it "evaluated": false.
+llm:
+  - name: primary
+    backend: openai
+    model: Qwen/Qwen3-32B
+    base_url: http://llm-primary:8000/v1
+    timeout_s: 30
+  - name: secondary
+    backend: openai
+    model: Qwen/Qwen2.5-7B-Instruct
+    base_url: http://llm-secondary:8000/v1
+    timeout_s: 30
+  # Example: Claude through Anthropic's API (only the number-free concept phrases are sent). Enable to use.
+  - name: claude
+    backend: anthropic
+    model: claude-opus-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    external: true
+    enabled: false
+    timeout_s: 60
+    options: {effort: low, fallbacks: default}
+  # Example: any OpenAI-compatible provider
+  # - name: provider
+  #   backend: openai
+  #   model: some-model-id
+  #   base_url: https://api.example.com/v1
+  #   api_key_env: PROVIDER_API_KEY
+  #   external: true
+
+review:
+  # Signals that set review.recommended. All signals are always listed in review.reasons.
+  # Available: uncertain, tone_unvalidated, out_of_scope, outline_unreliable, surrogate_disagrees, independent_check_weak
+  defer_on: [uncertain, tone_unvalidated, out_of_scope]
+
+store:
+  path: /data/medirai_xai
+  keep_images_with_consent: true
+
+auth: none                        # MedirAI's gateway authenticates callers

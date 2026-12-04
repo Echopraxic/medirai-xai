@@ -54,12 +54,33 @@ splits/isic_v4_clinical_plus_midas.csv
 splits/isic_v5_*.csv
 splits/isic_v6_*.csv
 splits/isic_v7_*.csv
+# v8f/v8s and the v8f learning-curve and out-of-fold splits all contain v6's MIDAS rows
+splits/isic_v8*.csv
+# v9nn / v9nn14 (S-C) are v8f plus Fitzpatrick17k-C non-neoplastic rows
+splits/isic_v9*.csv
 ABUSITTA_EMAIL_*.md
+S2_GLM_JUDGE_PREREG_*.md
+S2_LC_PREREG_*.md
+S2_TONE_ADAPT_PREREG_*.md
+# Clinical reviewer package (local; shared by email only)
+reviewer_package_*/
 # Student 1's local working notes (shared outside git)
 Notes_for_Michael_*.md
+NOTE_FOR_MICHAEL_*.md
 S1-9_OUTLINE.md
 SCIN_DETECTOR_PLAN.md
 DERMATOLOGIST_QUESTIONS*.md
 # PASSION (MICCAI 2024): no re-upload permitted; images local only (plan 2026-11-04). Rebuild with interpret/passion_labels.py
 splits/passion_v1.csv
 classifier/output/embeddings/*passion*
+# OHSU MoleMapper (Synapse): terms forbid redistribution; local only
+data/molemapper/
+# model-to-data kit: weights are shipped only by explicit decision
+model_to_data_kit/weights*.pt
+
+# per-domain calibration plan (local working doc)
+S2_DOMAIN_CALIBRATION_PLAN.md
+
+# deployment bundle (model weights; built by service/medirai_xai/bundle.py) and local service data
+service/bundle/
+service/data/

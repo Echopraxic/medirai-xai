@@ -1,0 +1,560 @@
+{
+ "$defs": {
+  "Audit": {
+   "additionalProperties": false,
+   "description": "For logging and quality assurance only: never shown to clinicians or patients.",
+   "properties": {
+    "p_malignant": {
+     "description": "Calibrated, 8-view probability",
+     "title": "P Malignant",
+     "type": "number"
+    },
+    "p_melanoma": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "P Melanoma"
+    },
+    "entropy": {
+     "title": "Entropy",
+     "type": "number"
+    },
+    "surrogate_agrees": {
+     "title": "Surrogate Agrees",
+     "type": "boolean"
+    },
+    "concept_share_band": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Concept Share Band"
+    },
+    "timings_ms": {
+     "additionalProperties": true,
+     "title": "Timings Ms",
+     "type": "object"
+    }
+   },
+   "required": [
+    "p_malignant",
+    "p_melanoma",
+    "entropy",
+    "surrogate_agrees",
+    "concept_share_band",
+    "timings_ms"
+   ],
+   "title": "Audit",
+   "type": "object"
+  },
+  "DataUse": {
+   "additionalProperties": false,
+   "properties": {
+    "image_stored": {
+     "title": "Image Stored",
+     "type": "boolean"
+    },
+    "eligible_for_training": {
+     "title": "Eligible For Training",
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "image_stored",
+    "eligible_for_training"
+   ],
+   "title": "DataUse",
+   "type": "object"
+  },
+  "Explanation": {
+   "additionalProperties": false,
+   "properties": {
+    "language": {
+     "enum": [
+      "en",
+      "fr"
+     ],
+     "title": "Language",
+     "type": "string"
+    },
+    "audience": {
+     "enum": [
+      "dermatologist",
+      "general_practitioner"
+     ],
+     "title": "Audience",
+     "type": "string"
+    },
+    "summary": {
+     "title": "Summary",
+     "type": "string"
+    },
+    "uncertainty_note": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "title": "Uncertainty Note"
+    },
+    "reasons": {
+     "items": {
+      "$ref": "#/$defs/Reason"
+     },
+     "title": "Reasons",
+     "type": "array"
+    },
+    "limitations": {
+     "title": "Limitations",
+     "type": "string"
+    },
+    "glossary": {
+     "items": {
+      "type": "string"
+     },
+     "title": "Glossary",
+     "type": "array"
+    },
+    "text": {
+     "description": "The whole explanation as display text",
+     "title": "Text",
+     "type": "string"
+    },
+    "verified": {
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "description": "Every claim passed the rule verifier (English); None for French, which is template-only",
+     "title": "Verified"
+    },
+    "generator": {
+     "$ref": "#/$defs/Generator"
+    }
+   },
+   "required": [
+    "language",
+    "audience",
+    "summary",
+    "uncertainty_note",
+    "reasons",
+    "limitations",
+    "glossary",
+    "text",
+    "verified",
+    "generator"
+   ],
+   "title": "Explanation",
+   "type": "object"
+  },
+  "Generator": {
+   "additionalProperties": false,
+   "properties": {
+    "backend": {
+     "description": "openai, anthropic, vllm or template",
+     "title": "Backend",
+     "type": "string"
+    },
+    "model": {
+     "description": "Model id that wrote the text ('template' for the verified template)",
+     "title": "Model",
+     "type": "string"
+    },
+    "prompt_version": {
+     "title": "Prompt Version",
+     "type": "string"
+    },
+    "evaluated": {
+     "description": "This model+prompt was evaluated on our test set; false = runs, unmeasured",
+     "title": "Evaluated",
+     "type": "boolean"
+    },
+    "fallback_used": {
+     "description": "The language model's text failed a check or was unavailable; the verified template text is shown instead",
+     "title": "Fallback Used",
+     "type": "boolean"
+    },
+    "attempts": {
+     "items": {
+      "additionalProperties": true,
+      "type": "object"
+     },
+     "title": "Attempts",
+     "type": "array"
+    }
+   },
+   "required": [
+    "backend",
+    "model",
+    "prompt_version",
+    "evaluated",
+    "fallback_used"
+   ],
+   "title": "Generator",
+   "type": "object"
+  },
+  "Heatmap": {
+   "additionalProperties": false,
+   "properties": {
+    "png_base64": {
+     "title": "Png Base64",
+     "type": "string"
+    },
+    "caption": {
+     "title": "Caption",
+     "type": "string"
+    }
+   },
+   "required": [
+    "png_base64",
+    "caption"
+   ],
+   "title": "Heatmap",
+   "type": "object"
+  },
+  "Prediction": {
+   "additionalProperties": false,
+   "properties": {
+    "label": {
+     "description": "'malignant' = refer / biopsy recommended at this operating point; 'benign' = not flagged",
+     "enum": [
+      "malignant",
+      "benign"
+     ],
+     "title": "Label",
+     "type": "string"
+    },
+    "confidence_band": {
+     "description": "Words, never a percentage, in the UI",
+     "enum": [
+      "low",
+      "moderate",
+      "high"
+     ],
+     "title": "Confidence Band",
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "standard",
+      "melanoma_sensitive"
+     ],
+     "title": "Mode",
+     "type": "string"
+    },
+    "operating_point_id": {
+     "title": "Operating Point Id",
+     "type": "string"
+    },
+    "flagged_by": {
+     "description": "Which rule flagged the case (empty when benign)",
+     "items": {
+      "enum": [
+       "malignancy_score",
+       "melanoma_head"
+      ],
+      "type": "string"
+     },
+     "title": "Flagged By",
+     "type": "array"
+    }
+   },
+   "required": [
+    "label",
+    "confidence_band",
+    "mode",
+    "operating_point_id",
+    "flagged_by"
+   ],
+   "title": "Prediction",
+   "type": "object"
+  },
+  "Reason": {
+   "additionalProperties": false,
+   "properties": {
+    "feature_id": {
+     "title": "Feature Id",
+     "type": "string"
+    },
+    "concept": {
+     "title": "Concept",
+     "type": "string"
+    },
+    "direction": {
+     "enum": [
+      "supports",
+      "argues_against"
+     ],
+     "title": "Direction",
+     "type": "string"
+    },
+    "strength": {
+     "anyOf": [
+      {
+       "enum": [
+        "weak",
+        "moderate",
+        "strong"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Strength"
+    },
+    "evidence": {
+     "anyOf": [
+      {
+       "enum": [
+        "validated",
+        "partial",
+        "unvalidated",
+        "image_property"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Whether this feature's clinical meaning was validated against expert labels",
+     "title": "Evidence"
+    },
+    "text": {
+     "title": "Text",
+     "type": "string"
+    }
+   },
+   "required": [
+    "feature_id",
+    "concept",
+    "direction",
+    "text"
+   ],
+   "title": "Reason",
+   "type": "object"
+  },
+  "Review": {
+   "additionalProperties": false,
+   "properties": {
+    "recommended": {
+     "description": "Route to a clinician before acting on this result",
+     "title": "Recommended",
+     "type": "boolean"
+    },
+    "reasons": {
+     "description": "Every signal present, whether or not it triggers review",
+     "items": {
+      "enum": [
+       "uncertain",
+       "tone_unvalidated",
+       "out_of_scope",
+       "outline_unreliable",
+       "surrogate_disagrees",
+       "independent_check_weak"
+      ],
+      "type": "string"
+     },
+     "title": "Reasons",
+     "type": "array"
+    }
+   },
+   "required": [
+    "recommended",
+    "reasons"
+   ],
+   "title": "Review",
+   "type": "object"
+  },
+  "Scope": {
+   "additionalProperties": false,
+   "properties": {
+    "in_scope": {
+     "description": "The photograph resembles the training data (close-up of a skin lesion)",
+     "title": "In Scope",
+     "type": "boolean"
+    },
+    "tone_unvalidated": {
+     "description": "Likely darker skin (Fitzpatrick V-VI), where the model is not validated; show the warning before the reasons",
+     "title": "Tone Unvalidated",
+     "type": "boolean"
+    },
+    "outline_reliable": {
+     "title": "Outline Reliable",
+     "type": "boolean"
+    },
+    "mask_quality": {
+     "enum": [
+      "ok",
+      "review",
+      "fail"
+     ],
+     "title": "Mask Quality",
+     "type": "string"
+    }
+   },
+   "required": [
+    "in_scope",
+    "tone_unvalidated",
+    "outline_reliable",
+    "mask_quality"
+   ],
+   "title": "Scope",
+   "type": "object"
+  },
+  "Versions": {
+   "additionalProperties": false,
+   "properties": {
+    "service": {
+     "title": "Service",
+     "type": "string"
+    },
+    "contract": {
+     "title": "Contract",
+     "type": "string"
+    },
+    "bundle_id": {
+     "title": "Bundle Id",
+     "type": "string"
+    },
+    "model_id": {
+     "title": "Model Id",
+     "type": "string"
+    },
+    "weights_sha256_16": {
+     "title": "Weights Sha256 16",
+     "type": "string"
+    },
+    "feature_version": {
+     "title": "Feature Version",
+     "type": "string"
+    },
+    "phrase_bank": {
+     "title": "Phrase Bank",
+     "type": "string"
+    },
+    "llm_input": {
+     "title": "Llm Input",
+     "type": "string"
+    },
+    "explanation_module": {
+     "title": "Explanation Module",
+     "type": "string"
+    },
+    "operating_point": {
+     "additionalProperties": true,
+     "title": "Operating Point",
+     "type": "object"
+    }
+   },
+   "required": [
+    "service",
+    "contract",
+    "bundle_id",
+    "model_id",
+    "weights_sha256_16",
+    "feature_version",
+    "phrase_bank",
+    "llm_input",
+    "explanation_module",
+    "operating_point"
+   ],
+   "title": "Versions",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "contract_version": {
+   "title": "Contract Version",
+   "type": "string"
+  },
+  "request_id": {
+   "title": "Request Id",
+   "type": "string"
+  },
+  "client_request_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "title": "Client Request Id"
+  },
+  "created_at": {
+   "format": "date-time",
+   "title": "Created At",
+   "type": "string"
+  },
+  "prediction": {
+   "$ref": "#/$defs/Prediction"
+  },
+  "review": {
+   "$ref": "#/$defs/Review"
+  },
+  "scope": {
+   "$ref": "#/$defs/Scope"
+  },
+  "explanation": {
+   "$ref": "#/$defs/Explanation"
+  },
+  "heatmap": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Heatmap"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "versions": {
+   "$ref": "#/$defs/Versions"
+  },
+  "audit": {
+   "$ref": "#/$defs/Audit"
+  },
+  "data": {
+   "$ref": "#/$defs/DataUse"
+  }
+ },
+ "required": [
+  "contract_version",
+  "request_id",
+  "client_request_id",
+  "created_at",
+  "prediction",
+  "review",
+  "scope",
+  "explanation",
+  "heatmap",
+  "versions",
+  "audit",
+  "data"
+ ],
+ "title": "PredictResponse",
+ "type": "object"
+}

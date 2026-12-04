@@ -1,0 +1,110 @@
+{
+ "$defs": {
+  "ReasonRating": {
+   "additionalProperties": false,
+   "properties": {
+    "feature_id": {
+     "title": "Feature Id",
+     "type": "string"
+    },
+    "rating": {
+     "enum": [
+      "agree",
+      "disagree",
+      "unsure"
+     ],
+     "title": "Rating",
+     "type": "string"
+    }
+   },
+   "required": [
+    "feature_id",
+    "rating"
+   ],
+   "title": "ReasonRating",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "request_id": {
+   "title": "Request Id",
+   "type": "string"
+  },
+  "reasons": {
+   "items": {
+    "$ref": "#/$defs/ReasonRating"
+   },
+   "title": "Reasons",
+   "type": "array"
+  },
+  "explanation_helpful": {
+   "anyOf": [
+    {
+     "type": "boolean"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Explanation Helpful"
+  },
+  "clinician_decision": {
+   "anyOf": [
+    {
+     "enum": [
+      "biopsy",
+      "excision",
+      "refer",
+      "monitor",
+      "reassure",
+      "other"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Clinician Decision"
+  },
+  "clinician_impression": {
+   "anyOf": [
+    {
+     "enum": [
+      "malignant",
+      "benign",
+      "unsure"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Clinician Impression"
+  },
+  "comment": {
+   "anyOf": [
+    {
+     "maxLength": 1000,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Free text; must not contain patient identifiers",
+   "title": "Comment"
+  }
+ },
+ "required": [
+  "request_id"
+ ],
+ "title": "FeedbackRequest",
+ "type": "object"
+}

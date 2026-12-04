@@ -1,0 +1,91 @@
+{
+ "additionalProperties": false,
+ "properties": {
+  "request_id": {
+   "anyOf": [
+    {
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Link to one prediction...",
+   "title": "Request Id"
+  },
+  "lesion_ref": {
+   "anyOf": [
+    {
+     "maxLength": 128,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "...or to every prediction of this lesion",
+   "title": "Lesion Ref"
+  },
+  "malignant": {
+   "description": "Histopathology result: malignant or not",
+   "title": "Malignant",
+   "type": "boolean"
+  },
+  "category": {
+   "enum": [
+    "melanoma",
+    "bcc",
+    "scc",
+    "other_malignant",
+    "nevus",
+    "seborrheic_keratosis",
+    "other_benign"
+   ],
+   "title": "Category",
+   "type": "string"
+  },
+  "diagnosis_text": {
+   "anyOf": [
+    {
+     "maxLength": 200,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Diagnosis Text"
+  },
+  "source": {
+   "default": "histopathology",
+   "enum": [
+    "histopathology",
+    "clinical_follow_up"
+   ],
+   "title": "Source",
+   "type": "string"
+  },
+  "report_date": {
+   "anyOf": [
+    {
+     "format": "date",
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "title": "Report Date"
+  }
+ },
+ "required": [
+  "malignant",
+  "category"
+ ],
+ "title": "OutcomeRequest",
+ "type": "object"
+}

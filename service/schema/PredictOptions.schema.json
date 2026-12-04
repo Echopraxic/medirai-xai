@@ -1,0 +1,190 @@
+{
+ "$defs": {
+  "Capture": {
+   "additionalProperties": false,
+   "description": "Optional capture metadata. Stored with the audit record; never sent to any language model.",
+   "properties": {
+    "consent_storage": {
+     "default": false,
+     "description": "Patient consented to MedirAI keeping the photograph",
+     "title": "Consent Storage",
+     "type": "boolean"
+    },
+    "consent_training": {
+     "default": false,
+     "description": "Patient consented to the photograph and outcome being used to improve the model (needs consent_storage)",
+     "title": "Consent Training",
+     "type": "boolean"
+    },
+    "fitzpatrick": {
+     "anyOf": [
+      {
+       "maximum": 6,
+       "minimum": 1,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Skin type assessed by the clinician (I-VI as 1-6)",
+     "title": "Fitzpatrick"
+    },
+    "device": {
+     "anyOf": [
+      {
+       "maxLength": 80,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Camera or phone model",
+     "title": "Device"
+    },
+    "body_site": {
+     "anyOf": [
+      {
+       "maxLength": 80,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Body Site"
+    },
+    "photo_type": {
+     "anyOf": [
+      {
+       "enum": [
+        "clinical_closeup",
+        "clinical_wide",
+        "dermoscopic",
+        "other"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Photo Type"
+    },
+    "patient_ref": {
+     "anyOf": [
+      {
+       "maxLength": 128,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Opaque patient reference; stored only as a salted hash, used to group cases by patient",
+     "title": "Patient Ref"
+    },
+    "lesion_ref": {
+     "anyOf": [
+      {
+       "maxLength": 128,
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "Opaque lesion reference; salted hash only",
+     "title": "Lesion Ref"
+    },
+    "captured_at": {
+     "anyOf": [
+      {
+       "format": "date-time",
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Captured At"
+    }
+   },
+   "title": "Capture",
+   "type": "object"
+  }
+ },
+ "additionalProperties": false,
+ "properties": {
+  "mode": {
+   "anyOf": [
+    {
+     "enum": [
+      "standard",
+      "melanoma_sensitive"
+     ],
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Operating point; default set by the service configuration",
+   "title": "Mode"
+  },
+  "language": {
+   "default": "en",
+   "enum": [
+    "en",
+    "fr"
+   ],
+   "title": "Language",
+   "type": "string"
+  },
+  "audience": {
+   "default": "dermatologist",
+   "enum": [
+    "dermatologist",
+    "general_practitioner"
+   ],
+   "title": "Audience",
+   "type": "string"
+  },
+  "include": {
+   "items": {
+    "const": "heatmap",
+    "type": "string"
+   },
+   "title": "Include",
+   "type": "array"
+  },
+  "client_request_id": {
+   "anyOf": [
+    {
+     "maxLength": 128,
+     "type": "string"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "default": null,
+   "description": "Echoed back; for the app's own logs",
+   "title": "Client Request Id"
+  },
+  "capture": {
+   "$ref": "#/$defs/Capture"
+  }
+ },
+ "title": "PredictOptions",
+ "type": "object"
+}

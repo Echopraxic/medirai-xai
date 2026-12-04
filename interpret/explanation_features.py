@@ -103,8 +103,11 @@ def fit(opts):
 # ------------------------------------------------------------------------------------------------ runtime
 class ExplanationFeatures:
     """Per-case functions used by the explanation pipeline (all inputs are per-case vectors / dicts)."""
-    def __init__(self, run):
-        a = artifact_dir(run)
+    def __init__(self, run, artifacts=None, tone_model=None):
+        """run: explained-model run (artifacts under eval/output/interpretability), or artifacts=<folder> directly
+        (a deployment bundle). tone_model: path of the tone-scope model; default interpret/skin_tone.TONE_MODEL."""
+        a = Path(artifacts) if artifacts else artifact_dir(run)
+        self.tone_model = tone_model
         self.not_cited = set(json.loads((a / "not_cited.json").read_text())["features"])
         self.models = json.loads((a / "concept_model.json").read_text())
         s = np.load(a / "scope_model.npz")
@@ -140,7 +143,7 @@ class ExplanationFeatures:
         if not hasattr(self, "_tone"):
             sys.path.insert(0, str(ROOT / "interpret"))
             from skin_tone import ToneScope
-            self._tone = ToneScope()
+            self._tone = ToneScope(self.tone_model)
         return self._tone(dinov2_emb)
 
     def in_scope(self, dinov2_emb):

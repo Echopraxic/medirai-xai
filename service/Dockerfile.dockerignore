@@ -1,0 +1,14 @@
+# Build context allowlist for service/Dockerfile (context = repository root): only the code the image copies.
+**
+!service/requirements.txt
+!service/constraints.txt
+!service/medirai_xai/**
+!service/schema/**
+!explain/*.py
+!explain/prompts/**
+!trees/*.py
+!features/*.py
+!segmentation/*.py
+!concepts/*.py
+!interpret/*.py
+**/__pycache__
