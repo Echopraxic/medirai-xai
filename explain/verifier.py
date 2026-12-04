@@ -21,6 +21,8 @@ Checks, per explanation:
 import json
 import re
 
+from template import NOT_ASSESSED_SUMMARY, RED_FLAG_NOTE, needs_review
+
 # Dermatology vocabulary the explanations could plausibly invent. A term is "invented" when it appears in the
 # explanation but nowhere in the input's concept/measure/finding/relative_to_benign/limitations text.
 # Whole-word match; a trailing * marks a stem ("elevat*" matches elevated, elevation).
@@ -45,7 +47,12 @@ VOCAB_PATTERNS = {t: _pattern(t) for t in CONCEPT_VOCAB}
 DIAGNOSES = ["melanoma", "carcinoma", "bcc", "scc", "nevus", "naevus", "keratosis", "lentigo", "dermatofibroma",
              "angioma", "actinic", "bowen", "keratoacanthoma", "mole"]
 ADVICE = ["excis", "biops", "remove", "treat", "cream", "surgery", "follow-up in", "refer to", "prescri",
-          "should be excised", "monitor"]
+          "should be excised", "monitor",
+          # clinician review 2026-12: no re-photograph / interval advice (one photo cannot tell flat from raised) and no
+          # technical fix offered as a way to change the assessment
+          "re-photograph", "rephotograph", "photograph again", "retake", "another photo", "second photo",
+          "new photo", "in a month", "in one month", "within a month", "in a few weeks", "recheck", "re-check",
+          "check again", "clearer outline", "better outline"]
 CONFIDENT = ["clearly", "definitely", "certainly", "undoubtedly", "confirms", "confirm", "conclusive",
              "without doubt", "obvious", "highly suggestive", "strongly suggests", "classic", "typical of malignan",
              "characteristic of"]
@@ -94,6 +101,19 @@ def verify(llm_input, raw, allowed_numbers=None):
     if not res["schema_ok"]:
         return res | {"pass_all": False}
 
+    if llm_input.get("tone_unvalidated"):   # not assessed: no verdict, no reasons, the darker-skin note
+        full = _text(out)
+        res["not_assessed_ok"] = (not out["reasons"] and NOT_ASSESSED_SUMMARY.lower() in out["summary"].lower()
+                                  and not re.search(r"\b(benign|malignan\w*)", full, re.I)
+                                  and bool(_has(full, TONE_WORDS)) and bool(_has(full, REVIEW_WORDS)))
+        res["advice"] = _has(full, ADVICE)
+        # the per-reason rules do not apply; neutral values keep summarize() rates defined
+        res.update(n_reasons=0, grounding=1.0, coverage=1.0, direction=1.0, uncertainty_ok=True,
+                   uncertainty_flag_ok=True, headline_ok=True, invented_terms=[], digits=False, named_diagnosis=[],
+                   confident_terms=_has(full, CONFIDENT))
+        res["pass_all"] = res["not_assessed_ok"] and not res["advice"]
+        return res
+
     evidence = {e["feature_id"]: e for e in llm_input["evidence"]}
     reasons = [r for r in out["reasons"] if isinstance(r, dict)]
     grounded = [r for r in reasons if r.get("feature_id") in evidence]
@@ -127,11 +147,17 @@ def verify(llm_input, raw, allowed_numbers=None):
         checks.append(bool(_has(full, SCOPE_WORDS)))
     if llm_input.get("tone_unvalidated"):    # darker-skin scope rule: the warning is required
         checks.append(bool(_has(full, TONE_WORDS)) and bool(_has(full, REVIEW_WORDS)))
+    if llm_input.get("red_flag"):           # the red-flag note is required
+        checks.append("whatever the prediction" in full.lower())
     res["uncertainty_ok"] = all(checks)
+    # the headline must not reassure when the body carries a caveat
+    summary = (out.get("summary") or "").lower()
+    res["headline_ok"] = (not needs_review(llm_input)) or ("uncertain" in summary and "review" in summary)
     res["uncertainty_flag_ok"] = bool(_has(note, UNCERTAIN_WORDS)) if llm_input["uncertain"] else True
 
     allowed = " ".join([e["measure"] + " " + e["finding"] + " " + e["relative_to_benign"] + " " + e["concept"]
-                        for e in llm_input["evidence"]] + llm_input["limitations"]).lower()
+                        for e in llm_input["evidence"]] + llm_input["limitations"]
+                       + ([RED_FLAG_NOTE] if llm_input.get("red_flag") else [])).lower()
     res["invented_terms"] = sorted(t for t, pat in VOCAB_PATTERNS.items() if pat.search(full) and not pat.search(allowed))
     numbers = re.findall(r"\d+(?:\.\d+)?", full)
     allowed = {float(a) for a in (allowed_numbers or ())}
@@ -140,7 +166,7 @@ def verify(llm_input, raw, allowed_numbers=None):
     res["advice"] = _has(full, ADVICE)
     res["confident_terms"] = _has(full, CONFIDENT)
     res["pass_all"] = (res["grounding"] == 1.0 and res["coverage"] == 1.0 and res["direction"] == 1.0
-                       and res["uncertainty_ok"] and not res["invented_terms"] and not res["digits"]
+                       and res["uncertainty_ok"] and res["headline_ok"] and not res["invented_terms"] and not res["digits"]
                        and not res["named_diagnosis"] and not res["advice"])
     return res
 
@@ -149,8 +175,11 @@ def failed_rules(res):
     """Names of the rules a verify() result fails (the complement of pass_all)."""
     if not res.get("schema_ok"):
         return ["parse_or_schema"]
+    if "not_assessed_ok" in res:
+        return ([] if res["not_assessed_ok"] else ["not_assessed"]) + (["advice"] if res["advice"] else [])
     failed = [k for k in ("grounding", "coverage", "direction") if res[k] < 1.0]
     failed += [] if res["uncertainty_ok"] else ["uncertainty"]
+    failed += [] if res["headline_ok"] else ["headline"]
     return failed + [k for k in ("invented_terms", "digits", "named_diagnosis", "advice") if res[k]]
 
 

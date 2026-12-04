@@ -10,6 +10,7 @@ Mirrors explain/template.py PHRASES and template.render_llm_input, working from 
   - "appuie" / "va à l'encontre de" (not the anglicism "supporte"); inclusive doublets for clinicians.
 """
 NBSP = " "
+from template import needs_review  # noqa: E402
 FR_VERSION = "phrase_bank_v1_fr_draft"
 
 # feature -> (measure, finding when high, finding when low); same keys and meaning as template.PHRASES
@@ -74,6 +75,12 @@ NOTES = {
     "tone": ("La peau sur cette image semble plus foncée que celle sur laquelle le modèle a surtout été validé, et sa "
              "précision est moindre pour les peaux plus foncées; la prédiction et les raisons ci-dessous sont donc "
              "moins fiables, et le cas devrait être examiné par un clinicien ou une clinicienne."),
+    "not_assessed_summary": f"Non évalué{NBSP}: type de peau hors de la plage validée.",
+    "not_assessed": ("La précision du modèle sur les peaux plus foncées est proche du hasard; aucune prédiction ni "
+                     "raison n'est donc donnée. Le cas devrait être examiné par un clinicien ou une clinicienne."),
+    "red_flag": ("L'image montre beaucoup plus d'ulcération ou de croûte que la plupart des lésions bénignes; cela "
+                 "demande une évaluation clinique, quelle que soit la prédiction."),
+    "review": "Incertain, à revoir.",
     "scope": ("Cette image diffère des images sur lesquelles le modèle a été entraîné; la prédiction et les raisons "
               "ci-dessous sont donc moins fiables, et le cas devrait être examiné par un clinicien ou une clinicienne."),
 }
@@ -146,15 +153,21 @@ def reason_fr(evidence, prediction):
 
 def render_llm_input_fr(inp):
     """French twin of template.render_llm_input: same facts, same order, same caveats."""
+    if inp.get("tone_unvalidated"):
+        return {"summary": NOTES["not_assessed_summary"], "reasons": [], "uncertainty_note": NOTES["not_assessed"],
+                "limitations": " ".join(LIMITATIONS_FR)}
     pred = inp["prediction"]
-    summary = f"Le modèle prédit une lésion {PREDICTION[pred]}, avec une confiance {CONFIDENCE[inp['confidence']]}."
+    if needs_review(inp):
+        summary = f"{NOTES['review']} Le modèle penche vers une lésion {PREDICTION[pred]}."
+    else:
+        summary = f"Le modèle prédit une lésion {PREDICTION[pred]}, avec une confiance {CONFIDENCE[inp['confidence']]}."
     if any(e["direction"] == "argues_against" for e in inp["evidence"]):
         summary += " " + NOTES["mixed"]
     if inp.get("named_concept_share"):
         summary += " " + SHARE_SENTENCE_FR[inp["named_concept_share"]]
     notes = []
-    if inp.get("tone_unvalidated"):
-        notes.append(NOTES["tone"])
+    if inp.get("red_flag"):
+        notes.append(NOTES["red_flag"])
     if inp.get("in_scope") is False:
         notes.append(NOTES["scope"])
     if inp["uncertain"]:
